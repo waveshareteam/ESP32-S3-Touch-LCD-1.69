@@ -52,6 +52,7 @@
 #define EXAMPLE_USE_TOUCH 1
 
 #define TOUCH_HOST I2C_NUM_0
+#define TOUCH_I2C_FREQ_HZ (100 * 1000)
 
 #if EXAMPLE_USE_TOUCH
 #define EXAMPLE_PIN_NUM_TOUCH_SCL (GPIO_NUM_10)
@@ -267,15 +268,17 @@ void app_main(void)
         .sda_pullup_en = GPIO_PULLUP_ENABLE,
         .scl_io_num = EXAMPLE_PIN_NUM_TOUCH_SCL,
         .scl_pullup_en = GPIO_PULLUP_ENABLE,
-        .master.clk_speed = 100 * 1000,
+        .master.clk_speed = TOUCH_I2C_FREQ_HZ,
     };
     ESP_ERROR_CHECK(i2c_param_config(TOUCH_HOST, &i2c_conf));
     ESP_ERROR_CHECK(i2c_driver_install(TOUCH_HOST, i2c_conf.mode, 0, 0, 0));
 #endif
 
     esp_lcd_panel_io_handle_t tp_io_handle = NULL;
-    const esp_lcd_panel_io_i2c_config_t tp_io_config = ESP_LCD_TOUCH_IO_I2C_CST816S_CONFIG();
+    esp_lcd_panel_io_i2c_config_t tp_io_config = ESP_LCD_TOUCH_IO_I2C_CST816S_CONFIG();
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    /* The new I2C driver sets the clock per device instead of per bus. */
+    tp_io_config.scl_speed_hz = TOUCH_I2C_FREQ_HZ;
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_i2c(i2c_bus, &tp_io_config, &tp_io_handle));
 #else
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_i2c((esp_lcd_i2c_bus_handle_t)TOUCH_HOST, &tp_io_config, &tp_io_handle));
