@@ -1,0 +1,19 @@
+# This demo uses synchronous raw SPI transactions and its own ST7789 command sequence.
+peripherals:
+  - name: spi_display
+    config:
+      spi_bus_config:
+        max_transfer_sz: 4092  # IDF default with SPI DMA, one descriptor
+  - name: gpio_backlight
+    config:
+      pull_up: true  # gpio_reset_pin enabled this before output mode in the raw SPI demo.
+devices:
+  - name: display_lcd
+    config:
+      io_spi_config:
+        pclk_hz: 20000000
+        spi_mode: 3
+        trans_queue_depth: 7
+  - name: fs_spiffs
+    config:
+      format_if_mount_failed: true

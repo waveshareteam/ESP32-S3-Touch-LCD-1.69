@@ -35,7 +35,7 @@
 | 电源 | ETA6098 单节锂电池充放电管理和电池电压采样 |
 | 用户接口 | 板载蜂鸣器、USB Type-C、BOOT 按键和电源按键 |
 | 扩展接口 | 5 V、3.3 V、GND、I2C、UART 和 GPIO 信号 |
-| 板级支持 | 提供可通过组件管理器使用的 BSP：[`waveshare/esp32_s3_touch_lcd_1_69`](https://github.com/waveshareteam/Waveshare-ESP32-components/tree/master/bsp/esp32_s3_touch_lcd_1_69) |
+| 板级支持 | ESP Board Manager · [`esp32_s3_touch_lcd_1_69`](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_lcd_1_69) · `waveshare/waveshare_boards 0.4.1` |
 
 ## 📦 快速开始
 
@@ -56,7 +56,7 @@
 | 示例 | 功能 |
 | --- | --- |
 | [01_ESP_IDF_ST7789](examples/esp-idf/01_ESP_IDF_ST7789/) | ST7789V2 LCD 初始化 |
-| [02_ESP_IDF_ST7789_LVGL](examples/esp-idf/02_ESP_IDF_ST7789_LVGL/) | LVGL 显示与 CST816T 触摸集成 |
+| [02_ESP_IDF_ST7789_LVGL](examples/esp-idf/02_ESP_IDF_ST7789_LVGL/) | 在 ST7789V2 上运行 LVGL 9 控件演示，支持 CST816T 触摸输入 |
 | [03_PCF85063](examples/esp-idf/03_PCF85063/) | PCF85063 实时时钟 |
 | [04_QMI8658](examples/esp-idf/04_QMI8658/) | QMI8658 六轴 IMU |
 
@@ -82,8 +82,7 @@
 
 | 开发框架 | 版本 | 示例数 |
 | --- | --- | ---: |
-| ESP-IDF | `v5.5.5` | 4 |
-| ESP-IDF | `v6.0.2` | 4 |
+| ESP-IDF | `v6.1.1` | 4 |
 | Arduino-ESP32 | `3.3.11` | 11 |
 
 ## 📚 资料

@@ -35,7 +35,7 @@ This repository provides ESP-IDF and Arduino examples, firmware downloads and ha
 | Power | ETA6098 single-cell lithium battery charge/discharge management and battery voltage sampling |
 | User interfaces | Onboard buzzer, USB Type-C, and BOOT / power buttons |
 | Expansion | 5 V, 3.3 V, GND, I2C, UART, and GPIO signals |
-| Board support | Available managed BSP: [`waveshare/esp32_s3_touch_lcd_1_69`](https://github.com/waveshareteam/Waveshare-ESP32-components/tree/master/bsp/esp32_s3_touch_lcd_1_69) |
+| Board support | ESP Board Manager · [`esp32_s3_touch_lcd_1_69`](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_lcd_1_69) · `waveshare/waveshare_boards 0.4.1` |
 
 ## 📦 Quick Start
 
@@ -56,7 +56,7 @@ To restore the out-of-box demo on ESP32-S3-Touch-LCD-1.69, see the [touch model 
 | Example | Focus |
 | --- | --- |
 | [01_ESP_IDF_ST7789](examples/esp-idf/01_ESP_IDF_ST7789/) | ST7789V2 LCD bring-up |
-| [02_ESP_IDF_ST7789_LVGL](examples/esp-idf/02_ESP_IDF_ST7789_LVGL/) | LVGL display and CST816T touch integration |
+| [02_ESP_IDF_ST7789_LVGL](examples/esp-idf/02_ESP_IDF_ST7789_LVGL/) | LVGL 9 widgets on the ST7789V2 display with CST816T touch input |
 | [03_PCF85063](examples/esp-idf/03_PCF85063/) | PCF85063 real-time clock |
 | [04_QMI8658](examples/esp-idf/04_QMI8658/) | QMI8658 six-axis IMU |
 
@@ -82,8 +82,7 @@ Sketch libraries are bundled in [`examples/arduino/libraries/`](examples/arduino
 
 | Framework | Version | Examples |
 | --- | --- | ---: |
-| ESP-IDF | `v5.5.5` | 4 |
-| ESP-IDF | `v6.0.2` | 4 |
+| ESP-IDF | `v6.1.1` | 4 |
 | Arduino-ESP32 | `3.3.11` | 11 |
 
 ## 📚 Resources

@@ -1,65 +1,50 @@
 #include <stdio.h>
-#include "driver/i2c.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "driver/i2c_master.h"
+#include "esp_board_manager.h"
+#include "esp_board_periph.h"
+#include "gen_board_device_custom.h"
+#include "esp_check.h"
 #include "esp_log.h"
-#include "esp_err.h"
 
-// I2C configuration
-#define I2C_MASTER_SCL_IO    10        // Set the SCL pin
-#define I2C_MASTER_SDA_IO    11        // Set the SDA pin
-#define I2C_MASTER_NUM       I2C_NUM_0 // I2C port number
-#define I2C_MASTER_FREQ_HZ   100000    // I2C frequency
-#define I2C_MASTER_TX_BUF_DISABLE 0    // Disable tx buffer
-#define I2C_MASTER_RX_BUF_DISABLE 0    // Disable rx buffer
-#define I2C_TIMEOUT_MS       1000
-
-#define PCF85063_ADDR        0x51      // PCF85063 I2C address
+#define I2C_TIMEOUT_MS 1000
 
 static const char *TAG = "PCF85063";
+static i2c_master_dev_handle_t rtc;
 
-// Helper function to initiate I2C
-esp_err_t i2c_master_init(void) {
-    i2c_config_t conf = {
-        .mode = I2C_MODE_MASTER,
-        .sda_io_num = I2C_MASTER_SDA_IO,
-        .sda_pullup_en = GPIO_PULLUP_ENABLE,
-        .scl_io_num = I2C_MASTER_SCL_IO,
-        .scl_pullup_en = GPIO_PULLUP_ENABLE,
-        .master.clk_speed = I2C_MASTER_FREQ_HZ,
+static esp_err_t rtc_init(void)
+{
+    const dev_custom_rtc_pcf85063_config_t *cfg;
+    ESP_RETURN_ON_ERROR(esp_board_manager_get_device_config("rtc_pcf85063", (void **)&cfg),
+                        TAG, "Missing RTC configuration");
+    i2c_master_bus_handle_t bus;
+    ESP_RETURN_ON_ERROR(esp_board_periph_ref_handle(cfg->peripheral_name, (void **)&bus),
+                        TAG, "Cannot open RTC bus");
+    const i2c_device_config_t device = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+        .device_address = cfg->address,
+        .scl_speed_hz = cfg->frequency,
     };
-    esp_err_t err = i2c_param_config(I2C_MASTER_NUM, &conf);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "I2C configuration failed");
-        return err;
+    esp_err_t ret = i2c_master_bus_add_device(bus, &device, &rtc);
+    if (ret != ESP_OK) {
+        esp_board_periph_unref_handle(cfg->peripheral_name);
     }
-    return i2c_driver_install(I2C_MASTER_NUM, conf.mode, I2C_MASTER_RX_BUF_DISABLE, I2C_MASTER_TX_BUF_DISABLE, 0);
-}
-
-// Read RTC register function
-esp_err_t rtc_read_reg(uint8_t reg_addr, uint8_t *data, size_t len) {
-    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
-    i2c_master_start(cmd);
-    i2c_master_write_byte(cmd, (PCF85063_ADDR << 1) | I2C_MASTER_WRITE, true);
-    i2c_master_write_byte(cmd, reg_addr, true);
-    i2c_master_start(cmd);
-    i2c_master_write_byte(cmd, (PCF85063_ADDR << 1) | I2C_MASTER_READ, true);
-    i2c_master_read(cmd, data, len, I2C_MASTER_LAST_NACK);
-    i2c_master_stop(cmd);
-    esp_err_t ret = i2c_master_cmd_begin(I2C_MASTER_NUM, cmd, I2C_TIMEOUT_MS / portTICK_PERIOD_MS);
-    i2c_cmd_link_delete(cmd);
     return ret;
 }
 
-// Write RTC register function
-esp_err_t rtc_write_reg(uint8_t reg_addr, uint8_t *data, size_t len) {
-    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
-    i2c_master_start(cmd);
-    i2c_master_write_byte(cmd, (PCF85063_ADDR << 1) | I2C_MASTER_WRITE, true);
-    i2c_master_write_byte(cmd, reg_addr, true);
-    i2c_master_write(cmd, data, len, true);
-    i2c_master_stop(cmd);
-    esp_err_t ret = i2c_master_cmd_begin(I2C_MASTER_NUM, cmd, I2C_TIMEOUT_MS / portTICK_PERIOD_MS);
-    i2c_cmd_link_delete(cmd);
-    return ret;
+static esp_err_t rtc_read_reg(uint8_t reg, uint8_t *data, size_t len)
+{
+    return i2c_master_transmit_receive(rtc, &reg, 1, data, len, I2C_TIMEOUT_MS);
+}
+
+static esp_err_t rtc_write_reg(uint8_t reg, const uint8_t *data, size_t len)
+{
+    i2c_master_transmit_multi_buffer_info_t buffers[] = {
+        {.write_buffer = &reg, .buffer_size = 1},
+        {.write_buffer = data, .buffer_size = len},
+    };
+    return i2c_master_multi_buffer_transmit(rtc, buffers, 2, I2C_TIMEOUT_MS);
 }
 
 // BCD to decimal conversion
@@ -85,7 +70,6 @@ esp_err_t rtc_get_time(void) {
     uint8_t minutes = bcd_to_dec(data[1]);
     uint8_t hours = bcd_to_dec(data[2]);
     uint8_t day = bcd_to_dec(data[3]);
-    uint8_t weekday = bcd_to_dec(data[4]);
     uint8_t month = bcd_to_dec(data[5] & 0x1F); // Masking out the century bit
     uint8_t year = bcd_to_dec(data[6]);
 
@@ -109,7 +93,7 @@ esp_err_t rtc_set_time(uint8_t hours, uint8_t minutes, uint8_t seconds, uint8_t 
 
 void app_main(void) {
     // Initialize I2C
-    esp_err_t err = i2c_master_init();
+    esp_err_t err = rtc_init();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "I2C initialization failed");
         return;

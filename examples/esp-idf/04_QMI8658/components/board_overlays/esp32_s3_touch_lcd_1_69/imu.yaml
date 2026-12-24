@@ -1,0 +1,5 @@
+# SensorLib configured the bus again at 400 kHz before the first QMI8658 transfer.
+devices:
+  - name: imu_qmi8658
+    config:
+      frequency: 400000

@@ -4,7 +4,8 @@
   "product_url": "https://www.waveshare.com/esp32-s3-touch-lcd-1.69.htm",
   "tier": 2,
   "target": "esp32s3",
-  "esp_idf": { "versions": ["v5.5.5", "v6.0.2"] },
+  "esp_idf": { "versions": ["v6.1.1"] },
+  "board_manager": { "board": "esp32_s3_touch_lcd_1_69" },
   "arduino": {
     "core": "3.3.11",
     "fqbn": "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi"

@@ -1,0 +1,4 @@
+version: "1.0"
+apply:
+  - sdkconfig.defaults.board
+  - graphics.yaml
