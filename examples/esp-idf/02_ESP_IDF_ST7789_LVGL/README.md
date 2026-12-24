@@ -4,7 +4,7 @@
 
 ## What It Does
 
-LVGL display and capacitive touch.
+Run the LVGL 9 widgets demo on the 240 × 280 ST7789V2 display and use the capacitive touchscreen to switch tabs and interact with the controls.
 
 ## Hardware Required
 
@@ -24,4 +24,4 @@ The LVGL widgets demo appears on the LCD and responds to touch.
 
 ## Troubleshooting
 
-The first build requires network access to download the managed components declared in main/idf_component.yml.
+The first build requires network access to download the managed components declared in [`main/idf_component.yml`](main/idf_component.yml).

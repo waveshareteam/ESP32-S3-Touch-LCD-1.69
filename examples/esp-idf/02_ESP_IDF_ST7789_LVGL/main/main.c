@@ -19,7 +19,7 @@
 #include "esp_lcd_panel_vendor.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lvgl_port.h"
-#include "lv_conf.h"
+#include "lvgl.h"
 #include "lv_demos.h"
 #include "esp_lcd_touch_cst816s.h"
 /* LCD size */
@@ -38,7 +38,9 @@
 #endif
 #define EXAMPLE_LCD_BITS_PER_PIXEL (16)
 #define EXAMPLE_LCD_DRAW_BUFF_DOUBLE (1)
-#define EXAMPLE_LCD_DRAW_BUFF_HEIGHT (50)
+#define EXAMPLE_LCD_SPI_TRANSFER_LINES (50)
+/* The port counts pixels. Each DMA buffer holds two SPI transfers. */
+#define EXAMPLE_LCD_DRAW_BUFF_LINES (2 * EXAMPLE_LCD_SPI_TRANSFER_LINES)
 #define EXAMPLE_LCD_BL_ON_LEVEL (1)
 
 /* LCD pins */
@@ -59,20 +61,13 @@
 #define EXAMPLE_PIN_NUM_TOUCH_SDA (GPIO_NUM_11)
 #define EXAMPLE_PIN_NUM_TOUCH_RST (GPIO_NUM_13)
 #define EXAMPLE_PIN_NUM_TOUCH_INT (GPIO_NUM_14)
-
-esp_lcd_touch_handle_t tp = NULL;
 #endif
 
 static const char *TAG = "EXAMPLE";
 
-static lv_obj_t *avatar;
-
 /* LCD IO and panel */
 static esp_lcd_panel_io_handle_t lcd_io = NULL;
 static esp_lcd_panel_handle_t lcd_panel = NULL;
-
-/* LVGL display and touch */
-static lv_display_t *lvgl_disp = NULL;
 
 static esp_err_t app_lcd_init(void)
 {
@@ -92,7 +87,7 @@ static esp_err_t app_lcd_init(void)
         .miso_io_num = GPIO_NUM_NC,
         .quadwp_io_num = GPIO_NUM_NC,
         .quadhd_io_num = GPIO_NUM_NC,
-        .max_transfer_sz = EXAMPLE_LCD_H_RES * EXAMPLE_LCD_DRAW_BUFF_HEIGHT * sizeof(uint16_t),
+        .max_transfer_sz = EXAMPLE_LCD_H_RES * EXAMPLE_LCD_SPI_TRANSFER_LINES * sizeof(uint16_t),
     };
     ESP_RETURN_ON_ERROR(spi_bus_initialize(EXAMPLE_LCD_SPI_NUM, &buscfg, SPI_DMA_CH_AUTO), TAG, "SPI init failed");
 
@@ -147,33 +142,24 @@ err:
 }
 
 #if EXAMPLE_USE_TOUCH
-static void example_lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data)
+static void example_lvgl_touch_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
-    esp_lcd_touch_handle_t tp = (esp_lcd_touch_handle_t)drv->user_data;
-    assert(tp);
+    esp_lcd_touch_handle_t tp = lv_indev_get_user_data(indev);
+    esp_lcd_touch_point_data_t point;
+    uint8_t count = 0;
 
-    uint16_t tp_x;
-    uint16_t tp_y;
-    uint8_t tp_cnt = 0;
-    /* Read data from touch controller into memory */
-    esp_lcd_touch_read_data(tp);
-    /* Read data from touch controller */
-    bool tp_pressed = esp_lcd_touch_get_coordinates(tp, &tp_x, &tp_y, NULL, &tp_cnt, 1);
-    if (tp_pressed && tp_cnt > 0)
-    {
-        data->point.x = tp_x;
-        data->point.y = tp_y;
+    data->state = LV_INDEV_STATE_RELEASED;
+    if (esp_lcd_touch_read_data(tp) == ESP_OK &&
+        esp_lcd_touch_get_data(tp, &point, &count, 1) == ESP_OK && count > 0) {
+        data->point.x = point.x;
+        data->point.y = point.y;
         data->state = LV_INDEV_STATE_PRESSED;
-        ESP_LOGD(TAG, "Touch position: %d,%d", tp_x, tp_y);
-    }
-    else
-    {
-        data->state = LV_INDEV_STATE_RELEASED;
+        ESP_LOGD(TAG, "Touch position: %d,%d", point.x, point.y);
     }
 }
 #endif
 
-static esp_err_t app_lvgl_init(void)
+static esp_err_t app_lvgl_init(esp_lcd_touch_handle_t tp)
 {
     /* Initialize LVGL */
     const lvgl_port_cfg_t lvgl_cfg = {
@@ -190,7 +176,8 @@ static esp_err_t app_lvgl_init(void)
     const lvgl_port_display_cfg_t disp_cfg = {
         .io_handle = lcd_io,
         .panel_handle = lcd_panel,
-        .buffer_size = EXAMPLE_LCD_H_RES * EXAMPLE_LCD_DRAW_BUFF_HEIGHT * sizeof(uint16_t),
+        .buffer_size = EXAMPLE_LCD_H_RES * EXAMPLE_LCD_DRAW_BUFF_LINES,
+        .color_format = LV_COLOR_FORMAT_RGB565,
         .double_buffer = EXAMPLE_LCD_DRAW_BUFF_DOUBLE,
         .hres = EXAMPLE_LCD_H_RES,
         .vres = EXAMPLE_LCD_V_RES,
@@ -203,46 +190,34 @@ static esp_err_t app_lvgl_init(void)
         },
         .flags = {
             .buff_dma = true,
+            .swap_bytes = true,
         }};
-    lvgl_disp = lvgl_port_add_disp(&disp_cfg);
+    lv_display_t *disp = lvgl_port_add_disp(&disp_cfg);
+    ESP_RETURN_ON_FALSE(disp, ESP_ERR_NO_MEM, TAG, "Cannot create LVGL display");
 
-    return ESP_OK;
-}
-
-static void _app_button_cb(lv_event_t *e)
-{
-    lv_disp_rotation_t rotation = lv_disp_get_rotation(lvgl_disp);
-    rotation++;
-    if (rotation > LV_DISPLAY_ROTATION_270)
-    {
-        rotation = LV_DISPLAY_ROTATION_0;
+    ESP_RETURN_ON_FALSE(lvgl_port_lock(0), ESP_ERR_TIMEOUT, TAG, "Cannot lock LVGL");
+#if EXAMPLE_USE_TOUCH
+    /* Keep polling the controller at the LVGL refresh interval. */
+    lv_indev_t *indev = lv_indev_create();
+    if (!indev) {
+        lvgl_port_unlock();
+        return ESP_ERR_NO_MEM;
     }
-
-    /* LCD HW rotation */
-    lv_disp_set_rotation(lvgl_disp, rotation);
-}
-
-static void app_main_display(void)
-{
-    lv_obj_t *scr = lv_scr_act();
-
-    /* Task lock */
-    lvgl_port_lock(-1);
-
+    lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_display(indev, disp);
+    lv_indev_set_user_data(indev, tp);
+    lv_indev_set_read_cb(indev, example_lvgl_touch_cb);
+#endif
     lv_demo_widgets();
-    
-    // LV_IMG_DECLARE(img_test3);
-    // avatar = lv_img_create(scr);
-    // lv_img_set_src(avatar, &img_test3);
-
-    /* Task unlock */
     lvgl_port_unlock();
+    return ESP_OK;
 }
 
 void app_main(void)
 {
     /* LCD HW initialization */
     ESP_ERROR_CHECK(app_lcd_init());
+    esp_lcd_touch_handle_t tp = NULL;
 
 #if EXAMPLE_USE_TOUCH
     ESP_LOGI(TAG, "Initialize I2C bus");
@@ -301,22 +276,8 @@ void app_main(void)
     };
 
     ESP_LOGI(TAG, "Initialize touch controller");
-    esp_lcd_touch_new_i2c_cst816s(tp_io_handle, &tp_cfg, &tp);
+    ESP_ERROR_CHECK(esp_lcd_touch_new_i2c_cst816s(tp_io_handle, &tp_cfg, &tp));
 #endif
 
-    /* LVGL initialization */
-    ESP_ERROR_CHECK(app_lvgl_init());
-
-#if EXAMPLE_USE_TOUCH
-    static lv_indev_drv_t indev_drv; // Input device driver (Touch)
-    lv_indev_drv_init(&indev_drv);
-    indev_drv.type = LV_INDEV_TYPE_POINTER;
-    indev_drv.disp = lvgl_disp;
-    indev_drv.read_cb = example_lvgl_touch_cb;
-    indev_drv.user_data = tp;
-    lv_indev_drv_register(&indev_drv);
-#endif
-
-    /* Show LVGL objects */
-    app_main_display();
+    ESP_ERROR_CHECK(app_lvgl_init(tp));
 }

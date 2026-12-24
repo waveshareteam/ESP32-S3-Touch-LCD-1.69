@@ -56,7 +56,7 @@
 | 示例 | 功能 |
 | --- | --- |
 | [01_ESP_IDF_ST7789](examples/esp-idf/01_ESP_IDF_ST7789/) | ST7789V2 LCD 初始化 |
-| [02_ESP_IDF_ST7789_LVGL](examples/esp-idf/02_ESP_IDF_ST7789_LVGL/) | LVGL 显示与 CST816T 触摸集成 |
+| [02_ESP_IDF_ST7789_LVGL](examples/esp-idf/02_ESP_IDF_ST7789_LVGL/) | 在 ST7789V2 上运行 LVGL 9 控件演示，支持 CST816T 触摸输入 |
 | [03_PCF85063](examples/esp-idf/03_PCF85063/) | PCF85063 实时时钟 |
 | [04_QMI8658](examples/esp-idf/04_QMI8658/) | QMI8658 六轴 IMU |
 

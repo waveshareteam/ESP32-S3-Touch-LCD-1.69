@@ -56,7 +56,7 @@ To restore the out-of-box demo on ESP32-S3-Touch-LCD-1.69, see the [touch model 
 | Example | Focus |
 | --- | --- |
 | [01_ESP_IDF_ST7789](examples/esp-idf/01_ESP_IDF_ST7789/) | ST7789V2 LCD bring-up |
-| [02_ESP_IDF_ST7789_LVGL](examples/esp-idf/02_ESP_IDF_ST7789_LVGL/) | LVGL display and CST816T touch integration |
+| [02_ESP_IDF_ST7789_LVGL](examples/esp-idf/02_ESP_IDF_ST7789_LVGL/) | LVGL 9 widgets on the ST7789V2 display with CST816T touch input |
 | [03_PCF85063](examples/esp-idf/03_PCF85063/) | PCF85063 real-time clock |
 | [04_QMI8658](examples/esp-idf/04_QMI8658/) | QMI8658 six-axis IMU |
 
