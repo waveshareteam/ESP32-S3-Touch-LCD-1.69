@@ -10,7 +10,12 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_vfs.h"
-#include "esp_spiffs.h"
+#include "driver/gpio.h"
+#include "esp_board_manager.h"
+#include "esp_board_periph.h"
+#include "dev_display_lcd.h"
+#include "dev_gpio_ctrl.h"
+#include "periph_spi.h"
 
 #include "st7789.h"
 #include "fontx.h"
@@ -37,18 +42,6 @@ static void SPIFFS_Directory(char *path)
 	}
 	closedir(dir);
 }
-
-// You have to set these CONFIG value using menuconfig.
-#if 0
-#define CONFIG_WIDTH 240
-#define CONFIG_HEIGHT 240
-#define CONFIG_MOSI_GPIO 23
-#define CONFIG_SCLK_GPIO 18
-#define CONFIG_CS_GPIO -1
-#define CONFIG_DC_GPIO 19
-#define CONFIG_RESET_GPIO 15
-#define CONFIG_BL_GPIO -1
-#endif
 
 TickType_t FillTest(TFT_t *dev, int width, int height)
 {
@@ -1150,6 +1143,54 @@ TickType_t WrapArroundTest(TFT_t *dev, int width, int height)
 	return diffTick;
 }
 
+static void setup_output(gpio_num_t pin, int level)
+{
+	ESP_ERROR_CHECK(gpio_reset_pin(pin));
+	ESP_ERROR_CHECK(gpio_set_direction(pin, GPIO_MODE_OUTPUT));
+	ESP_ERROR_CHECK(gpio_set_level(pin, level));
+}
+
+/* This demo streams raw SPI commands. Use the board bus and wiring without
+ * also creating an esp_lcd panel on the same chip select. */
+static void init_display(TFT_t *dev)
+{
+	const dev_display_lcd_config_t *lcd;
+	const dev_gpio_ctrl_config_t *backlight;
+	ESP_ERROR_CHECK(esp_board_manager_get_device_config("display_lcd", (void **)&lcd));
+	ESP_ERROR_CHECK(esp_board_manager_get_device_config("lcd_backlight", (void **)&backlight));
+	const dev_display_lcd_spi_sub_config_t *spi = &lcd->sub_cfg.spi;
+	const esp_lcd_panel_io_spi_config_t *io = &spi->io_spi_config;
+	const gpio_num_t reset = spi->panel_config.reset_gpio_num;
+	const int active = spi->panel_config.flags.reset_active_high;
+
+	setup_output(io->cs_gpio_num, 0);
+	setup_output(io->dc_gpio_num, 0);
+	setup_output(reset, !active);
+	delayMS(100);
+	ESP_ERROR_CHECK(gpio_set_level(reset, active));
+	delayMS(100);
+	ESP_ERROR_CHECK(gpio_set_level(reset, !active));
+	delayMS(100);
+
+	periph_gpio_handle_t *bl;
+	periph_spi_handle_t *bus;
+	ESP_ERROR_CHECK(esp_board_periph_ref_handle(backlight->gpio_name, (void **)&bl));
+	ESP_ERROR_CHECK(esp_board_periph_ref_handle(spi->spi_name, (void **)&bus));
+	const spi_device_interface_config_t device = {
+		.clock_speed_hz = io->pclk_hz,
+		.mode = io->spi_mode,
+		.spics_io_num = io->cs_gpio_num,
+		.queue_size = io->trans_queue_depth,
+		.flags = SPI_DEVICE_NO_DUMMY,
+	};
+	ESP_ERROR_CHECK(spi_bus_add_device(bus->spi_port, &device, &dev->_SPIHandle));
+	dev->_dc = io->dc_gpio_num;
+	dev->_bl = bl->gpio_num;
+	dev->_bl_on = backlight->active_level;
+	dev->_bl_off = backlight->default_level;
+	lcdInit(dev, lcd->lcd_width, lcd->lcd_height, CONFIG_OFFSETX, CONFIG_OFFSETY);
+}
+
 void ST7789(void *pvParameters)
 {
 	// set font file
@@ -1169,14 +1210,8 @@ void ST7789(void *pvParameters)
 	InitFontx(fx24M, "/spiffs/ILMH24XB.FNT", ""); // 12x24Dot Mincyo
 	InitFontx(fx32M, "/spiffs/ILMH32XB.FNT", ""); // 16x32Dot Mincyo
 
-	TFT_t dev;
-
-	// Change SPI Clock Frequency
-	// spi_clock_speed(40000000); // 40MHz
-	// spi_clock_speed(60000000); // 60MHz
-
-	spi_master_init(&dev, CONFIG_MOSI_GPIO, CONFIG_SCLK_GPIO, CONFIG_CS_GPIO, CONFIG_DC_GPIO, CONFIG_RESET_GPIO, CONFIG_BL_GPIO);
-	lcdInit(&dev, CONFIG_WIDTH, CONFIG_HEIGHT, CONFIG_OFFSETX, CONFIG_OFFSETY);
+	TFT_t dev = {0};
+	init_display(&dev);
 
 #if CONFIG_INVERSION
 	ESP_LOGI(TAG, "Enable Display Inversion");
@@ -1186,15 +1221,15 @@ void ST7789(void *pvParameters)
 
 #if 0
 	while (1) {
-		PNGTest(&dev, "/spiffs/esp_logo.png", CONFIG_WIDTH, CONFIG_HEIGHT);
+		PNGTest(&dev, "/spiffs/esp_logo.png", dev._width, dev._height);
 		WAIT;
 
 		if (dev._use_frame_buffer == true) {
-			WrapArroundTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+			WrapArroundTest(&dev, dev._width, dev._height);
 			WAIT;
 		}
 
-		ArrowTest(&dev, fx16G, CONFIG_WIDTH, CONFIG_HEIGHT);
+		ArrowTest(&dev, fx16G, dev._width, dev._height);
 		WAIT;
 	}
 #endif
@@ -1202,87 +1237,87 @@ void ST7789(void *pvParameters)
 	while (1)
 	{
 
-		FillTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+		FillTest(&dev, dev._width, dev._height);
 		WAIT;
 
-		ColorBarTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+		ColorBarTest(&dev, dev._width, dev._height);
 		WAIT;
 
-		ArrowTest(&dev, fx16G, CONFIG_WIDTH, CONFIG_HEIGHT);
+		ArrowTest(&dev, fx16G, dev._width, dev._height);
 		WAIT;
 
-		LineTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+		LineTest(&dev, dev._width, dev._height);
 		WAIT;
 
-		CircleTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+		CircleTest(&dev, dev._width, dev._height);
 		WAIT;
 
-		RoundRectTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+		RoundRectTest(&dev, dev._width, dev._height);
 		WAIT;
 
 		if (dev._use_frame_buffer == false)
 		{
-			RectAngleTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+			RectAngleTest(&dev, dev._width, dev._height);
 			WAIT;
 
-			TriangleTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+			TriangleTest(&dev, dev._width, dev._height);
 			WAIT;
 		}
 
-		if (CONFIG_WIDTH >= 240)
+		if (dev._width >= 240)
 		{
-			DirectionTest(&dev, fx24G, CONFIG_WIDTH, CONFIG_HEIGHT);
+			DirectionTest(&dev, fx24G, dev._width, dev._height);
 		}
 		else
 		{
-			DirectionTest(&dev, fx16G, CONFIG_WIDTH, CONFIG_HEIGHT);
+			DirectionTest(&dev, fx16G, dev._width, dev._height);
 		}
 		WAIT;
 
-		if (CONFIG_WIDTH >= 240)
+		if (dev._width >= 240)
 		{
-			HorizontalTest(&dev, fx24G, CONFIG_WIDTH, CONFIG_HEIGHT);
+			HorizontalTest(&dev, fx24G, dev._width, dev._height);
 		}
 		else
 		{
-			HorizontalTest(&dev, fx16G, CONFIG_WIDTH, CONFIG_HEIGHT);
+			HorizontalTest(&dev, fx16G, dev._width, dev._height);
 		}
 		WAIT;
 
-		if (CONFIG_WIDTH >= 240)
+		if (dev._width >= 240)
 		{
-			VerticalTest(&dev, fx24G, CONFIG_WIDTH, CONFIG_HEIGHT);
+			VerticalTest(&dev, fx24G, dev._width, dev._height);
 		}
 		else
 		{
-			VerticalTest(&dev, fx16G, CONFIG_WIDTH, CONFIG_HEIGHT);
+			VerticalTest(&dev, fx16G, dev._width, dev._height);
 		}
 		WAIT;
 
-		FillRectTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+		FillRectTest(&dev, dev._width, dev._height);
 		WAIT;
 
-		ColorTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+		ColorTest(&dev, dev._width, dev._height);
 		WAIT;
 
 		char file[32];
 
 		strcpy(file, "/spiffs/flower.jpeg");
-		JPEGTest(&dev, file, CONFIG_WIDTH, CONFIG_HEIGHT);
+		JPEGTest(&dev, file, dev._width, dev._height);
 		WAIT;
 
 		strcpy(file, "/spiffs/fi.png");
-		PNGTest(&dev, file, CONFIG_WIDTH, CONFIG_HEIGHT);
+		PNGTest(&dev, file, dev._width, dev._height);
 		WAIT;
 
 		if (dev._use_frame_buffer == true)
 		{
-			WrapArroundTest(&dev, CONFIG_WIDTH, CONFIG_HEIGHT);
+			WrapArroundTest(&dev, dev._width, dev._height);
 			WAIT;
 		}
 
 		strcpy(file, "/spiffs/waveshare.png");
-		PNGTest(&dev, file, CONFIG_WIDTH, CONFIG_HEIGHT);
+		PNGTest(&dev, file, dev._width, dev._height);
 		WAIT;
 
 		// Multi Font Test
@@ -1296,10 +1331,10 @@ void ST7789(void *pvParameters)
 		uint16_t ypos = 15;
 		int xd = 0;
 		int yd = 1;
-		if (CONFIG_WIDTH < CONFIG_HEIGHT)
+		if (dev._width < dev._height)
 		{
 			lcdSetFontDirection(&dev, 1);
-			xpos = (CONFIG_WIDTH - 1) - 16;
+			xpos = (dev._width - 1) - 16;
 			ypos = 0;
 			xd = 1;
 			yd = 0;
@@ -1314,7 +1349,7 @@ void ST7789(void *pvParameters)
 
 		xpos = xpos - (32 * xd) - (margin * xd);
 		ypos = ypos + (24 * yd) + (margin * yd);
-		if (CONFIG_WIDTH >= 240)
+		if (dev._width >= 240)
 		{
 			strcpy((char *)ascii, "32Dot Gothic Font");
 			lcdDrawString(&dev, fx32G, xpos, ypos, ascii, color);
@@ -1334,7 +1369,7 @@ void ST7789(void *pvParameters)
 		strcpy((char *)ascii, "24Dot Mincyo Font");
 		lcdDrawString(&dev, fx24M, xpos, ypos, ascii, color);
 
-		if (CONFIG_WIDTH >= 240)
+		if (dev._width >= 240)
 		{
 			xpos = xpos - (32 * xd) - (margin * xd);
 			;
@@ -1359,44 +1394,12 @@ void app_main(void)
 {
 	ESP_LOGI(TAG, "Initializing SPIFFS");
 
-	esp_vfs_spiffs_conf_t conf = {
-		.base_path = "/spiffs",
-		.partition_label = NULL,
-		.max_files = 12,
-		.format_if_mount_failed = true};
-
-	// Use settings defined above toinitialize and mount SPIFFS filesystem.
-	// Note: esp_vfs_spiffs_register is anall-in-one convenience function.
-	esp_err_t ret = esp_vfs_spiffs_register(&conf);
-
+	esp_err_t ret = esp_board_manager_init_device_by_name("fs_spiffs");
 	if (ret != ESP_OK)
 	{
-		if (ret == ESP_FAIL)
-		{
-			ESP_LOGE(TAG, "Failed to mount or format filesystem");
-		}
-		else if (ret == ESP_ERR_NOT_FOUND)
-		{
-			ESP_LOGE(TAG, "Failed to find SPIFFS partition");
-		}
-		else
-		{
-			ESP_LOGE(TAG, "Failed to initialize SPIFFS (%s)", esp_err_to_name(ret));
-		}
+		ESP_LOGE(TAG, "SPIFFS initialization failed (%s)", esp_err_to_name(ret));
 		return;
 	}
-
-	size_t total = 0, used = 0;
-	ret = esp_spiffs_info(NULL, &total, &used);
-	if (ret != ESP_OK)
-	{
-		ESP_LOGE(TAG, "Failed to get SPIFFS partition information (%s)", esp_err_to_name(ret));
-	}
-	else
-	{
-		ESP_LOGI(TAG, "Partition size: total: %d, used: %d", total, used);
-	}
-
 	SPIFFS_Directory("/spiffs/");
 	xTaskCreate(ST7789, "ST7789", 1024 * 6, NULL, 2, NULL);
 }

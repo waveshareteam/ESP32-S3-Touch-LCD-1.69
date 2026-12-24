@@ -12,9 +12,11 @@ ESP32-S3-Touch-LCD-1.69 development board and a USB data cable.
 
 ## How to Run
 
-Activate [ESP-IDF v6.1.1](../../../README.md), open a terminal in this example directory, and run:
+Activate [ESP-IDF v6.1.1](../../../README.md) and run these commands in the example directory. Board Manager downloads the board package and generates the configuration before the build.
 
 ```bash
+python -m pip install --upgrade esp-bmgr-assist
+idf.py bmgr -b esp32_s3_touch_lcd_1_69
 idf.py set-target esp32s3 build flash monitor
 ```
 
@@ -24,4 +26,4 @@ The LVGL widgets demo appears on the LCD and responds to touch.
 
 ## Troubleshooting
 
-The first build requires network access to download the managed components declared in [`main/idf_component.yml`](main/idf_component.yml).
+If touch input fails, check the selected board. This demo uses the CST816 controller at 100 kHz with unmodified touch coordinates.

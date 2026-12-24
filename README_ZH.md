@@ -35,7 +35,7 @@
 | 电源 | ETA6098 单节锂电池充放电管理和电池电压采样 |
 | 用户接口 | 板载蜂鸣器、USB Type-C、BOOT 按键和电源按键 |
 | 扩展接口 | 5 V、3.3 V、GND、I2C、UART 和 GPIO 信号 |
-| 板级支持 | 提供可通过组件管理器使用的 BSP：[`waveshare/esp32_s3_touch_lcd_1_69`](https://github.com/waveshareteam/Waveshare-ESP32-components/tree/master/bsp/esp32_s3_touch_lcd_1_69) |
+| 板级支持 | ESP Board Manager · [`esp32_s3_touch_lcd_1_69`](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_lcd_1_69) · `waveshare/waveshare_boards 0.4.1` |
 
 ## 📦 快速开始
 

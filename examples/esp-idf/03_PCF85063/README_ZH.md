@@ -4,7 +4,7 @@
 
 ## 功能
 
-I2C PCF85063 RTC。
+通过 100 kHz I2C 总线设置和读取 PCF85063 实时时钟。
 
 ## 硬件需求
 
@@ -12,9 +12,11 @@ ESP32-S3-Touch-LCD-1.69 开发板和 USB 数据线。
 
 ## 怎么运行
 
-启用 [ESP-IDF v6.1.1](../../../README_ZH.md) 环境，在本示例目录中执行：
+启用 [ESP-IDF v6.1.1](../../../README_ZH.md) 环境，在本示例目录中执行以下命令。Board Manager 会在构建前下载板包并生成配置。
 
 ```bash
+python -m pip install --upgrade esp-bmgr-assist
+idf.py bmgr -b esp32_s3_touch_lcd_1_69
 idf.py set-target esp32s3 build flash monitor
 ```
 

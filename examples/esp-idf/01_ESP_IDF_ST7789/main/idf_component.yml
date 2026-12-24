@@ -1,3 +1,4 @@
 dependencies:
   idf: "6.1.1"
+  waveshare/waveshare_boards: "0.4.1"
   espressif/esp_jpeg: "^1.0.0"
