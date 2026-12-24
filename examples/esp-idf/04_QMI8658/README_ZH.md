@@ -12,7 +12,7 @@ ESP32-S3-Touch-LCD-1.69 开发板和 USB 数据线。
 
 ## 怎么运行
 
-启用[仓库首页](../../../README_ZH.md)列出的 ESP-IDF 环境，在本示例目录中执行：
+启用 [ESP-IDF v6.1.1](../../../README_ZH.md) 环境，在本示例目录中执行：
 
 ```bash
 idf.py set-target esp32s3 build flash monitor

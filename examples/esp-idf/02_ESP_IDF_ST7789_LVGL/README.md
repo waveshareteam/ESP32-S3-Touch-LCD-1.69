@@ -12,7 +12,7 @@ ESP32-S3-Touch-LCD-1.69 development board and a USB data cable.
 
 ## How to Run
 
-Activate an ESP-IDF version listed in the [repository README](../../../README.md), open a terminal in this example directory, and run:
+Activate [ESP-IDF v6.1.1](../../../README.md), open a terminal in this example directory, and run:
 
 ```bash
 idf.py set-target esp32s3 build flash monitor

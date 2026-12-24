@@ -82,8 +82,7 @@ Sketch libraries are bundled in [`examples/arduino/libraries/`](examples/arduino
 
 | Framework | Version | Examples |
 | --- | --- | ---: |
-| ESP-IDF | `v5.5.5` | 4 |
-| ESP-IDF | `v6.0.2` | 4 |
+| ESP-IDF | `v6.1.1` | 4 |
 | Arduino-ESP32 | `3.3.11` | 11 |
 
 ## 📚 Resources
